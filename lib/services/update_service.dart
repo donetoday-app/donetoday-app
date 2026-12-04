@@ -27,7 +27,7 @@ class UpdateService {
 
   /// Checks for updates against the latest GitHub release.
   static Future<UpdateInfo?> checkForUpdates() async {
-    if (kIsWeb) return null;
+    if (kIsWeb || _githubRepo.isEmpty) return null;
     try {
       // 1. Get current app version
       final packageInfo = await PackageInfo.fromPlatform();

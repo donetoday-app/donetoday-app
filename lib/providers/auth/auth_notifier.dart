@@ -39,16 +39,25 @@ class AuthNotifier extends Notifier<AuthState> {
   // Session Management
   // -------------------
   Future<void> _restoreSession() async {
-    // 1. Check Hive first for immediate offline support
-    final token = HiveService.getToken();
-    final userDetails = HiveService.getUserDetails();
+    try {
+      // Check Hive for a persisted local session
+      final token = HiveService.getToken();
+      final userDetails = HiveService.getUserDetails();
+      final userId = userDetails?['id'];
 
-    if (token != null && userDetails != null) {
-      EncryptionService().init(userDetails['id'] as String);
-      state = AuthLoggedIn(token: token, userDetails: userDetails);
-      // Don't return yet, we'll verify with Supabase in the background
-    } else {
-      state = AuthLoading();
+      if (token != null &&
+          token.isNotEmpty &&
+          userDetails != null &&
+          userId is String &&
+          userId.isNotEmpty) {
+        EncryptionService().init(userId);
+        state = AuthLoggedIn(token: token, userDetails: userDetails);
+      } else {
+        state = AuthLoggedOut();
+      }
+    } catch (e) {
+      debugPrint("Auth: Session restore error: $e");
+      state = AuthLoggedOut();
     }
   }
 

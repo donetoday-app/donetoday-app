@@ -170,41 +170,66 @@
   </div>
 
   <script>
-    // Safety Timeout: If Flutter fails to mount within 8 seconds (due to offline dev WebSocket errors or script blockages)
-    var bootTimeout = setTimeout(function() {
-      var subtitle = document.querySelector('.subtitle-text');
-      if (subtitle) {
-        subtitle.innerText = "OFFLINE MODE • TAP TO RETRY";
-        subtitle.style.color = "#6366F1";
-        subtitle.style.animation = "pulseIcon 1.5s ease-in-out infinite";
-      }
-      var splash = document.getElementById('loading-splash');
-      if (splash) {
-        splash.style.cursor = 'pointer';
-        splash.onclick = function() {
-          window.location.reload();
-        };
-      }
-    }, 8000);
+    (function() {
+      var splashDismissed = false;
+      var bootTimeout = null;
+      var checkFlutter = null;
 
-    // Start checking for Flutter view to bypass window.load latency and fade out instantly on cached loads
-    var checkFlutter = setInterval(function() {
-      var host = document.querySelector('flutter-view') || document.querySelector('flt-glass-pane');
-      if (host) {
-        clearInterval(checkFlutter);
-        clearTimeout(bootTimeout);
+      function dismissSplash() {
+        if (splashDismissed) return;
+        splashDismissed = true;
+        if (bootTimeout) clearTimeout(bootTimeout);
+        if (checkFlutter) clearInterval(checkFlutter);
         var splash = document.getElementById('loading-splash');
         if (splash) {
           splash.style.opacity = '0';
+          splash.style.pointerEvents = 'none';
           setTimeout(function() {
             splash.remove();
           }, 500);
         }
       }
-    }, 20);
+
+      function showRetryPrompt(message) {
+        if (splashDismissed) return;
+        var subtitle = document.querySelector('.subtitle-text');
+        if (subtitle) {
+          subtitle.innerText = message;
+          subtitle.style.color = "#6366F1";
+          subtitle.style.animation = "pulseIcon 1.5s ease-in-out infinite";
+        }
+        var splash = document.getElementById('loading-splash');
+        if (splash) {
+          splash.style.cursor = 'pointer';
+          splash.onclick = function() {
+            window.location.reload();
+          };
+        }
+      }
+
+      window.__onFlutterAppMounted = dismissSplash;
+      window.__onFlutterBootError = function() {
+        showRetryPrompt("UNABLE TO LOAD • TAP TO RETRY");
+      };
+
+      window.addEventListener('flutter-first-frame', dismissSplash, { once: true });
+
+      // Fallback timeout if Flutter takes unusually long to mount
+      bootTimeout = setTimeout(function() {
+        showRetryPrompt("TAKING LONGER THAN USUAL • TAP TO RETRY");
+      }, 20000);
+
+      // Fallback DOM check in case flutter-first-frame fires before listener or custom host mounts
+      checkFlutter = setInterval(function() {
+        var host = document.querySelector('flutter-view') || document.querySelector('flt-glass-pane');
+        if (host) {
+          dismissSplash();
+        }
+      }, 50);
+    })();
   </script>
 
-  <script src="flutter_bootstrap.js" async></script>
+  <script src="flutter_bootstrap.js" async onerror="window.__onFlutterBootError && window.__onFlutterBootError()"></script>
 </body>
 
 </html>
