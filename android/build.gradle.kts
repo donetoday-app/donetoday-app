@@ -16,6 +16,22 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
 subprojects {
+    if (project.name != "app") {
+        project.afterEvaluate {
+            project.extensions.findByType(com.android.build.api.dsl.LibraryExtension::class.java)?.let { libExt ->
+                val appCompileSdk = rootProject.project(":app")
+                    .extensions
+                    .findByType(com.android.build.api.dsl.ApplicationExtension::class.java)
+                    ?.compileSdk ?: 36
+                val targetCompileSdk = maxOf(appCompileSdk, 36)
+                if ((libExt.compileSdk ?: 0) < targetCompileSdk) {
+                    libExt.compileSdk = targetCompileSdk
+                }
+            }
+        }
+    }
+}
+subprojects {
     project.evaluationDependsOn(":app")
 }
 
